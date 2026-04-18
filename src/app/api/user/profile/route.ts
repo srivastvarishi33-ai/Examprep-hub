@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import connectDB from "@/lib/db";
-import User from "@/models/User";
+import { supabase } from "@/lib/supabase";
 
 export async function PUT(request: Request) {
   try {
@@ -18,16 +17,15 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
 
-    await connectDB();
+    const { data: user, error } = await supabase
+      .from('users')
+      .update({ name })
+      .eq('email', session.user.email)
+      .select('name, email')
+      .single();
 
-    const user = await User.findOneAndUpdate(
-      { email: session.user.email },
-      { name },
-      { new: true }
-    );
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    if (error || !user) {
+      return NextResponse.json({ error: "User not found or update failed" }, { status: 404 });
     }
 
     return NextResponse.json(
@@ -42,3 +40,4 @@ export async function PUT(request: Request) {
     );
   }
 }
+

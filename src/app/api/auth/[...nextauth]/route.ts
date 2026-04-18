@@ -1,8 +1,7 @@
 import NextAuth, { AuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
-import connectDB from "@/lib/db";
-import User from "@/models/User";
+import { supabase } from "@/lib/supabase";
 import bcrypt from "bcryptjs";
 
 export const authOptions: AuthOptions = {
@@ -22,11 +21,14 @@ export const authOptions: AuthOptions = {
           throw new Error('Invalid credentials');
         }
 
-        await connectDB();
+        // Query user from Supabase
+        const { data: user, error } = await supabase
+          .from('users')
+          .select('*')
+          .eq('email', credentials.email)
+          .single();
 
-        const user = await User.findOne({ email: credentials.email }).select('+password');
-
-        if (!user || !user.password) {
+        if (error || !user || !user.password) {
           throw new Error('Invalid credentials');
         }
 
@@ -40,7 +42,7 @@ export const authOptions: AuthOptions = {
         }
 
         return {
-          id: user._id.toString(),
+          id: user.id,
           email: user.email,
           name: user.name,
           role: user.role
@@ -76,3 +78,4 @@ export const authOptions: AuthOptions = {
 const handler = NextAuth(authOptions);
 
 export { handler as GET, handler as POST };
+
